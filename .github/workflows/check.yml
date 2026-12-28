@@ -1,0 +1,38 @@
+name: MATLAB numerical checks
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    env:
+      DISPLAY: ':88'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare isolated desktop for figure tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb openbox wmctrl xterm scrot fonts-dejavu-core x11-utils
+          Xvfb :88 -nolisten tcp -screen 0 1500x866x24 -dpi 96 > /tmp/display.log 2>&1 &
+          for i in {1..30}; do xdpyinfo >/dev/null 2>&1 && break; sleep 0.2; done
+          openbox --sm-disable > /tmp/openbox.log 2>&1 &
+          sleep 1
+          wmctrl -m
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2024b
+      - name: Check both adjustment methods and inspect figures
+        uses: matlab-actions/run-command@v3
+        with:
+          command: verify_network
+      - name: Preserve the original test evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: matlab-results
+          path: results/
+          if-no-files-found: error
+          retention-days: 3
